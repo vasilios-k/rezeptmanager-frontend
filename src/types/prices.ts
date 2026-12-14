@@ -18,6 +18,7 @@ export interface PriceSearchResult {
   offers: ProductPrice[]
   page: number
   hasMore: boolean
+  fallback?: boolean
 }
 
 export interface IngredientCost {

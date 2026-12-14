@@ -165,7 +165,7 @@ npm run build
 npm audit
 ```
 
-Der geprüfte Projektstand umfasst 174 Tests in 22 Testdateien.
+Der geprüfte Projektstand umfasst 176 Tests in 22 Testdateien.
 
 Geprüft werden unter anderem:
 
@@ -228,4 +228,7 @@ Einkaufskosten.
 
 Die angebotenen Preise sind erfasste Preisbeobachtungen und können
 veraltet oder unvollständig sein. Händler und Erfassungsdatum werden
-angezeigt. Fehlende Preise können manuell eingegeben werden.
+angezeigt. Bei einem Ausfall von Open Prices kennzeichnet der Dialog
+gespeicherte Vergleichspreise aus dem Backend ausdrücklich. Eine neue
+Suche fragt das Backend erneut ab. Fehlende Preise können manuell
+eingegeben werden.
