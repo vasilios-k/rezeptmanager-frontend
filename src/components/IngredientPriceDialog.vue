@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { RecipeIngredient, Unit } from '@/types/recipe'
 import type { ProductPrice } from '@/types/prices'
+import { ApiError } from '@/services/apiClient'
 import { searchPrices } from '@/services/priceService'
 import { priceState, setIngredientPrice } from '@/stores/prices'
 import { unitLabels } from '@/utils/formatIngredient'
@@ -31,6 +32,7 @@ const lastQuery = ref(searchText.value)
 const offers = ref<ProductPrice[]>([])
 const page = ref(1)
 const hasMore = ref(false)
+const isFallback = ref(false)
 const isLoading = ref(false)
 const hasSearched = ref(false)
 const errorMessage = ref('')
@@ -110,6 +112,8 @@ async function loadPrices(nextPage = 1, query = searchText.value): Promise<void>
   isLoading.value = true
   errorMessage.value = ''
   offers.value = []
+  isFallback.value = false
+  hasSearched.value = false
 
   try {
     const result = await searchPrices(term, baseUnit, nextPage, controller.signal)
@@ -122,6 +126,7 @@ async function loadPrices(nextPage = 1, query = searchText.value): Promise<void>
 
     page.value = result.page
     hasMore.value = result.hasMore
+    isFallback.value = result.fallback === true
     lastQuery.value = term
     hasSearched.value = true
   } catch (error) {
@@ -130,7 +135,9 @@ async function loadPrices(nextPage = 1, query = searchText.value): Promise<void>
     console.error('Preissuche fehlgeschlagen:', error)
 
     errorMessage.value =
-      'Die Preise konnten nicht geladen werden. Versuche es erneut oder gib einen eigenen Preis ein.'
+      error instanceof ApiError && (error.status === 503 || error.status === 502)
+        ? 'Open Prices konnte die Anfrage gerade nicht beantworten. Versuche es später erneut oder gib einen eigenen Preis ein.'
+        : 'Die Preise konnten nicht geladen werden. Versuche es erneut oder gib einen eigenen Preis ein.'
   } finally {
     if (!controller.signal.aborted) isLoading.value = false
   }
@@ -263,6 +270,11 @@ onBeforeUnmount(() => {
       </form>
 
       <p v-if="isLoading" role="status">Preise werden geladen …</p>
+
+      <p v-else-if="isFallback && offers.length" class="price-hint" role="status">
+        Open Prices ist gerade nicht erreichbar. Du siehst gespeicherte Vergleichspreise. Prüfe das
+        Datum beim jeweiligen Preis.
+      </p>
 
       <p v-else-if="hasSearched && !offers.length && !errorMessage" class="price-hint">
         Keine passenden Packungspreise in diesen Ergebnissen. Du kannst weitere Produkte ansehen

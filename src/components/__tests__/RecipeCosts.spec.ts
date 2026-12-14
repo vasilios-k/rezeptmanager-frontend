@@ -4,6 +4,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import RecipeCosts from '@/components/RecipeCosts.vue'
 import IngredientPriceDialog from '@/components/IngredientPriceDialog.vue'
+import { ApiError } from '@/services/apiClient'
 import { searchPrices } from '@/services/priceService'
 import {
   priceState,
@@ -164,6 +165,37 @@ describe('RecipeCosts', () => {
 })
 
 describe('IngredientPriceDialog', () => {
+  it('kennzeichnet Vergleichspreise nur bis zur nächsten erfolgreichen Live-Suche', async () => {
+    vi.mocked(searchPrices).mockResolvedValueOnce({
+      offers: [price],
+      page: 1,
+      hasMore: false,
+      fallback: true,
+    })
+    wrapper = mount(IngredientPriceDialog, { props: { item }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.get('[role="status"]').text()).toContain('gespeicherte Vergleichspreise')
+    expect(wrapper.get('.price-offer').text()).toContain('Testmarkt')
+    expect(wrapper.get('.price-offer').text()).toContain('2025')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('gespeicherte Vergleichspreise')
+    expect(wrapper.get('.price-offer strong').text()).toBe(price.productName)
+  })
+
+  it('unterscheidet einen Preisdienstausfall von einer leeren Suche', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(searchPrices).mockRejectedValueOnce(new ApiError('Preisdienst', 503))
+    wrapper = mount(IngredientPriceDialog, { props: { item }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('Open Prices')
+    expect(wrapper.text()).not.toContain('Keine passenden Packungspreise')
+    expect(wrapper.find('.price-offer').exists()).toBe(false)
+  })
+
   it('ignoriert eine verspätete Antwort nach einer neuen Suche', async () => {
     let resolveFirst:
       ((value: { offers: ProductPrice[]; page: number; hasMore: boolean }) => void) | undefined
